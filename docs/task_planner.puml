@@ -1,0 +1,132 @@
+@startuml task_planner_classes
+' Упрощённая UML-диаграмма классов Python-узла /task_planner (domain + ros)
+
+skinparam backgroundColor #FEFEFE
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #0f172a
+skinparam titleFontSize 15
+skinparam shadowing false
+skinparam linetype ortho
+skinparam nodesep 60
+skinparam ranksep 50
+skinparam classAttributeIconSize 0
+
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #64748b
+  FontStyle bold
+}
+skinparam class {
+  BackgroundColor #f8fafc
+  BorderColor #334155
+  HeaderBackgroundColor #e2e8f0
+}
+skinparam interface {
+  BackgroundColor #ede9fe
+  BorderColor #6d28d9
+}
+
+title Архитектура классов Python-узла /task_planner
+
+package "task_planner" {
+
+  package "domain (бизнес-логика без ROS)" as DOMAIN {
+
+    class TaskPlanner {
+      + step(dt: float): Vector3 | None
+      + reset()
+    }
+
+    class WaypointSequence {
+      - index: int
+      + current_target(tcp: Vector3): Vector3
+      + is_finished(tcp: Vector3): bool
+    }
+
+    class PlannerConfig <<dataclass>> {
+      + waypoints: list[Vector3]
+      + v_nom: float
+      + a_max: float
+      + rate_hz: float
+      + validate()
+    }
+
+    interface RobotStateSource <<interface>> {
+      + current_tcp(): Vector3 | None
+      + is_emergency_stop(): bool
+    }
+
+    class Vector3 <<dataclass>> {
+      + x, y, z: float
+    }
+  }
+
+  package "ros (ROS 2 адаптеры)" as ROS {
+
+    class TaskPlannerNode {
+      - planner: TaskPlanner
+      + on_configure()
+      + on_activate()
+      - _load_config(): PlannerConfig
+      - _on_timer()
+    }
+
+    class RosStateSource {
+      + on_joint_state(msg: JointState)
+      + on_safety_status(msg: SafetyStatus)
+      + current_tcp(): Vector3 | None
+      + is_emergency_stop(): bool
+    }
+
+    class conversions <<module>> {
+      + tcp_from_joints(msg: JointState): Vector3
+      + twist_to_msg(vel: Vector3): TwistStamped
+      + stop_from_safety(msg: SafetyStatus): bool
+    }
+  }
+}
+
+package "rclpy.lifecycle" {
+  class LifecycleNode
+}
+
+package "ROS сообщения" {
+  class JointState
+  class TwistStamped
+  class SafetyStatus
+}
+
+' ───────── Связи внутри domain ─────────
+TaskPlanner *-[#dc2626]- WaypointSequence
+TaskPlanner o-[#d97706]- RobotStateSource
+TaskPlanner -[#2563eb]-> PlannerConfig
+TaskPlanner .[#0d9488].> Vector3
+PlannerConfig *-[#dc2626]- Vector3
+WaypointSequence o-[#d97706]- Vector3
+
+' ───────── Связи ROS-слоя ─────────
+LifecycleNode <|--[#7c3aed] TaskPlannerNode
+TaskPlannerNode *-[#dc2626]- TaskPlanner
+TaskPlannerNode *-[#dc2626]- RosStateSource
+TaskPlannerNode .[#0d9488].> PlannerConfig
+TaskPlannerNode .[#0d9488].> conversions
+
+RobotStateSource <|.[#7c3aed]. RosStateSource
+RosStateSource .[#0d9488].> conversions
+
+conversions .[#0d9488].> JointState
+conversions .[#0d9488].> TwistStamped
+conversions .[#0d9488].> SafetyStatus
+
+legend right
+  |= Линия |= Вид связи |
+  | <color:#7c3aed>——▷</color> | наследование |
+  | <color:#7c3aed>- -▷</color> | реализация интерфейса |
+  | <color:#0d9488>- - ></color> | зависимость |
+  | <color:#2563eb>——></color> | ассоциация |
+  | <color:#d97706>◇——</color> | агрегация |
+  | <color:#dc2626>◆——</color> | композиция |
+endlegend
+
+@enduml
