@@ -11,6 +11,7 @@ skinparam linetype ortho
 skinparam nodesep 60
 skinparam ranksep 50
 skinparam classAttributeIconSize 0
+skinparam ArrowColor #334155
 
 skinparam package {
   BackgroundColor #FFFFFF
@@ -82,7 +83,6 @@ package "task_planner" {
     class conversions <<module>> {
       + tcp_from_joints(msg: JointState): Vector3
       + twist_to_msg(vel: Vector3): TwistStamped
-      + stop_from_safety(msg: SafetyStatus): bool
     }
   }
 }
@@ -98,35 +98,25 @@ package "ROS сообщения" {
 }
 
 ' ───────── Связи внутри domain ─────────
-TaskPlanner *-[#dc2626]- WaypointSequence
-TaskPlanner o-[#d97706]- RobotStateSource
-TaskPlanner -[#2563eb]-> PlannerConfig
-TaskPlanner .[#0d9488].> Vector3
-PlannerConfig *-[#dc2626]- Vector3
-WaypointSequence o-[#d97706]- Vector3
+TaskPlanner *-- WaypointSequence
+TaskPlanner o-- RobotStateSource
+TaskPlanner --> PlannerConfig
+TaskPlanner ..> Vector3
+PlannerConfig *-- Vector3
+WaypointSequence o-- Vector3
 
 ' ───────── Связи ROS-слоя ─────────
-LifecycleNode <|--[#7c3aed] TaskPlannerNode
-TaskPlannerNode *-[#dc2626]- TaskPlanner
-TaskPlannerNode *-[#dc2626]- RosStateSource
-TaskPlannerNode .[#0d9488].> PlannerConfig
-TaskPlannerNode .[#0d9488].> conversions
+LifecycleNode <|-- TaskPlannerNode
+TaskPlannerNode *-- TaskPlanner
+TaskPlannerNode *-- RosStateSource
+TaskPlannerNode ..> PlannerConfig
+TaskPlannerNode ..> conversions
 
-RobotStateSource <|.[#7c3aed]. RosStateSource
-RosStateSource .[#0d9488].> conversions
+RobotStateSource <|.. RosStateSource
+RosStateSource ..> conversions
+RosStateSource ..> SafetyStatus
 
-conversions .[#0d9488].> JointState
-conversions .[#0d9488].> TwistStamped
-conversions .[#0d9488].> SafetyStatus
-
-legend right
-  |= Линия |= Вид связи |
-  | <color:#7c3aed>——▷</color> | наследование |
-  | <color:#7c3aed>- -▷</color> | реализация интерфейса |
-  | <color:#0d9488>- - ></color> | зависимость |
-  | <color:#2563eb>——></color> | ассоциация |
-  | <color:#d97706>◇——</color> | агрегация |
-  | <color:#dc2626>◆——</color> | композиция |
-endlegend
+conversions ..> JointState
+conversions ..> TwistStamped
 
 @enduml
