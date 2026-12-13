@@ -1,4 +1,4 @@
-﻿# Безопасное контактное взаимодействие манипулятора с человеком (CBF-фильтр для VLA)
+# Безопасное контактное взаимодействие манипулятора с человеком (CBF-фильтр для VLA)
 
 ## Идея и назначение проекта
 Проект посвящён созданию и исследованию защитного слоя (CBF-фильтра) поверх VLA-политики управления манипулятором (`π0`), который ограничивает пиковую силу случайного контакта робота с человеком в рамках порогов безопасности ISO/TS 15066 при сохранении выполнения целевых задач.
@@ -11,3 +11,23 @@
 - Фильтрация управляющих команд через **Control Barrier Function (CBF-QP)** по допустимой скорости сближения и пиковой силе контакта.
 - Сравнение режимов безопасности: без фильтра, скоростной лимит (ISO 10218-1), геометрический CBF избегания столкновений и CBF по силе контакта.
 - Оценка риска превышения допустимой силы контакта и доли успешно выполненных задач.
+
+## Быстрый запуск (Docker + MuJoCo)
+
+Запуск одной командой из терминала Ubuntu (поднимает контейнер, пробрасывает экран, запускает симуляцию, циклический маршрут манипулятора и пролёт помехи):
+
+```bash
+cd ~/robotics-course-project && xhost +local: >/dev/null 2>&1; docker compose -f docker/compose.yaml up -d && docker compose -f docker/compose.yaml exec -e DISPLAY="${DISPLAY:-:0}" -e XAUTHORITY="" course bash -lc "source /opt/ros/jazzy/setup.bash && source /workspace/install/setup.bash && ros2 launch cbf_safety_bringup demo.launch.py"
+```
+
+Сборка пакетов и прогон модульных тестов внутри контейнера:
+
+```bash
+cd ~/robotics-course-project && docker compose -f docker/compose.yaml exec course bash -lc "source /opt/ros/jazzy/setup.bash && colcon build --symlink-install && colcon test && colcon test-result --verbose"
+```
+
+Остановить симуляцию — `Ctrl+C`, остановить контейнер:
+
+```bash
+cd ~/robotics-course-project && docker compose -f docker/compose.yaml down
+```
