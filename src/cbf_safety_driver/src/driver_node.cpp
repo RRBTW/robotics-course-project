@@ -1,12 +1,61 @@
 #include "cbf_safety_driver/driver_node.hpp"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <stdexcept>
 #include <unordered_map>
 
 namespace cbf_safety_driver {
+namespace {
+
+struct LinkStep {
+  double x, y, z, sr, cr;
+};
+
+// Цепь звеньев Panda из simulation/scene.xml.
+constexpr std::array<LinkStep, 7> kPandaChain{{
+    {0.0, 0.0, 0.333, 0.0, 1.0},
+    {0.0, 0.0, 0.0, -1.0, 0.0},
+    {0.0, -0.316, 0.0, 1.0, 0.0},
+    {0.0825, 0.0, 0.0, 1.0, 0.0},
+    {-0.0825, 0.384, 0.0, -1.0, 0.0},
+    {0.0, 0.0, 0.0, 1.0, 0.0},
+    {0.088, 0.0, 0.0, 1.0, 0.0},
+}};
+
+constexpr std::array<const char*, 7> kArmJointNames{
+    {"joint1", "joint2", "joint3", "joint4", "joint5", "joint6", "joint7"}};
+
+void compute_panda_fk_and_jac(const std::array<double, 7>& q,
+                              Eigen::Vector3d& tcp_out,
+                              Eigen::Matrix<double, 3, 7>& jac_out) {
+  std::array<Eigen::Vector3d, 7> origins;
+  std::array<Eigen::Vector3d, 7> axes;
+  Eigen::Matrix4d t = Eigen::Matrix4d::Identity();
+
+  for (size_t i = 0; i < 7; ++i) {
+    const auto& s = kPandaChain[i];
+    const double cq = std::cos(q[i]);
+    const double sq = std::sin(q[i]);
+    Eigen::Matrix4d step = Eigen::Matrix4d::Identity();
+    step(0, 0) = cq;      step(0, 1) = -sq;      step(0, 2) = 0.0;   step(0, 3) = s.x;
+    step(1, 0) = s.cr*sq; step(1, 1) = s.cr*cq;  step(1, 2) = -s.sr; step(1, 3) = s.y;
+    step(2, 0) = s.sr*sq; step(2, 1) = s.sr*cq;  step(2, 2) = s.cr;  step(2, 3) = s.z;
+    t = t * step;
+    origins[i] = t.block<3, 1>(0, 3);
+    axes[i] = t.block<3, 1>(0, 2);
+  }
+
+  // Сайт tcp смещён на 0.11 м по оси Z звена link7.
+  tcp_out = origins[6] + 0.11 * axes[6];
+  for (int i = 0; i < 7; ++i) {
+    jac_out.col(i) = axes[i].cross(tcp_out - origins[i]);
+  }
+}
+
+}  // namespace
 
 CbfSafetyDriverNode::CbfSafetyDriverNode(const rclcpp::NodeOptions& options)
     : Node("cbf_safety_driver", options) {
@@ -23,11 +72,7 @@ CbfSafetyDriverNode::CbfSafetyDriverNode(const rclcpp::NodeOptions& options)
   const double rate_hz = this->declare_parameter<double>("rate_hz", 50.0);
 
   filter_ = make_safety_filter(parse_safety_mode(mode_str), params_);
-  // Базовая заглушка Якобиана 7-DOF до подключения модели FK/MuJoCo.
-  input_.jac_tcp.setZero();
-  input_.jac_tcp(0, 0) = 1.0;
-  input_.jac_tcp(1, 1) = 1.0;
-  input_.jac_tcp(2, 2) = 1.0;
+  compute_panda_fk_and_jac({0.0, -0.4, 0.0, -1.8, 0.0, 1.4, 0.0}, input_.tcp_pos, input_.jac_tcp);
 
   twist_sub_ = this->create_subscription<geometry_msgs::msg::TwistStamped>(
       "desired_tcp_twist", 10,
@@ -54,7 +99,7 @@ void CbfSafetyDriverNode::on_twist(const geometry_msgs::msg::TwistStamped::Share
 }
 
 void CbfSafetyDriverNode::on_joints(const sensor_msgs::msg::JointState::SharedPtr msg) {
-  // Извлекаем координаты и скорости манекена (human_x, human_y, human_z) и углы руки из /joint_states.
+  // Извлекаем координаты манекена и углы суставов руки по именам из /joint_states.
   std::unordered_map<std::string, size_t> idx;
   for (size_t i = 0; i < msg->name.size(); ++i) {
     idx[msg->name[i]] = i;
@@ -79,24 +124,26 @@ void CbfSafetyDriverNode::on_joints(const sensor_msgs::msg::JointState::SharedPt
     input_.zone_visible = false;
   }
 
-  // Упрощённая оценка позы кисти и Якобиана по первым суставам до подключения KDL/URDF.
-  if (msg->position.size() >= 3) {
-    const double q0 = msg->position[0];
-    const double q1 = msg->position[1];
-    const double q2 = msg->position[2];
-    const double r = 0.35 + 0.25 * std::cos(q1) + 0.15 * std::cos(q1 + q2);
-    const double z = 0.35 + 0.25 * std::sin(q1) + 0.15 * std::sin(q1 + q2);
-    input_.tcp_pos = Eigen::Vector3d(r * std::cos(q0), r * std::sin(q0), z);
-    input_.jac_tcp.setZero();
-    input_.jac_tcp(0, 0) = -r * std::sin(q0);
-    input_.jac_tcp(1, 0) = r * std::cos(q0);
-    input_.jac_tcp(0, 1) = -0.25 * std::sin(q1) * std::cos(q0);
-    input_.jac_tcp(1, 1) = -0.25 * std::sin(q1) * std::sin(q0);
-    input_.jac_tcp(2, 1) = 0.25 * std::cos(q1) + 0.15 * std::cos(q1 + q2);
-    input_.jac_tcp(2, 2) = 0.15 * std::cos(q1 + q2);
-    if (std::abs(input_.jac_tcp(0, 0)) < 1e-3) {
-      input_.jac_tcp(0, 0) = 1.0;
+  std::array<double, 7> q{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
+  bool have_arm = false;
+  if (!msg->name.empty()) {
+    have_arm = true;
+    for (size_t i = 0; i < 7; ++i) {
+      double dummy_vel = 0.0;
+      if (!get_pv(kArmJointNames[i], q[i], dummy_vel)) {
+        have_arm = false;
+        break;
+      }
     }
+  } else if (msg->position.size() >= 7) {
+    have_arm = true;
+    for (size_t i = 0; i < 7; ++i) {
+      q[i] = msg->position[i];
+    }
+  }
+
+  if (have_arm) {
+    compute_panda_fk_and_jac(q, input_.tcp_pos, input_.jac_tcp);
   }
 }
 

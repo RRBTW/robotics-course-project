@@ -1,0 +1,140 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="panda_human">
+  <xacro:arg name="headless" default="false"/>
+  <xacro:arg name="sim_speed_factor" default="1.0"/>
+
+  <link name="world"/>
+  <link name="base_link"/>
+  <joint name="world_to_base" type="fixed">
+    <parent link="world"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <link name="link1"/>
+  <joint name="joint1" type="revolute">
+    <parent link="base_link"/>
+    <child link="link1"/>
+    <origin xyz="0 0 0.333" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-2.89" upper="2.89" effort="87" velocity="2.17"/>
+  </joint>
+
+  <link name="link2"/>
+  <joint name="joint2" type="revolute">
+    <parent link="link1"/>
+    <child link="link2"/>
+    <origin xyz="0 0 0" rpy="${-pi/2} 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-1.76" upper="1.76" effort="87" velocity="2.17"/>
+  </joint>
+
+  <link name="link3"/>
+  <joint name="joint3" type="revolute">
+    <parent link="link2"/>
+    <child link="link3"/>
+    <origin xyz="0 -0.316 0" rpy="${pi/2} 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-2.89" upper="2.89" effort="87" velocity="2.17"/>
+  </joint>
+
+  <link name="link4"/>
+  <joint name="joint4" type="revolute">
+    <parent link="link3"/>
+    <child link="link4"/>
+    <origin xyz="0.0825 0 0" rpy="${pi/2} 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-3.07" upper="-0.06" effort="87" velocity="2.17"/>
+  </joint>
+
+  <link name="link5"/>
+  <joint name="joint5" type="revolute">
+    <parent link="link4"/>
+    <child link="link5"/>
+    <origin xyz="-0.0825 0.384 0" rpy="${-pi/2} 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-2.89" upper="2.89" effort="12" velocity="2.61"/>
+  </joint>
+
+  <link name="link6"/>
+  <joint name="joint6" type="revolute">
+    <parent link="link5"/>
+    <child link="link6"/>
+    <origin xyz="0 0 0" rpy="${pi/2} 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-0.01" upper="3.75" effort="12" velocity="2.61"/>
+  </joint>
+
+  <link name="link7"/>
+  <joint name="joint7" type="revolute">
+    <parent link="link6"/>
+    <child link="link7"/>
+    <origin xyz="0.088 0 0" rpy="${pi/2} 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-2.89" upper="2.89" effort="12" velocity="2.61"/>
+  </joint>
+
+  <!-- Подвижные оси манекена (зона тела человека) в той же сцене MuJoCo. -->
+  <link name="human_x_link"/>
+  <link name="human_y_link"/>
+  <link name="human_zone"/>
+  <joint name="human_x" type="prismatic">
+    <parent link="world"/>
+    <child link="human_x_link"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="-1.5" upper="1.5" effort="100" velocity="2.0"/>
+  </joint>
+  <joint name="human_y" type="prismatic">
+    <parent link="human_x_link"/>
+    <child link="human_y_link"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-1.5" upper="1.5" effort="100" velocity="2.0"/>
+  </joint>
+  <joint name="human_z" type="prismatic">
+    <parent link="human_y_link"/>
+    <child link="human_zone"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="0.05" upper="1.5" effort="100" velocity="2.0"/>
+  </joint>
+
+  <ros2_control name="MujocoSystem" type="system">
+    <hardware>
+      <plugin>mujoco_ros2_control/MujocoSystemInterface</plugin>
+      <param name="mujoco_model">$(find cbf_safety_bringup)/simulation/scene.xml</param>
+      <param name="sim_speed_factor">$(arg sim_speed_factor)</param>
+      <param name="headless">$(arg headless)</param>
+    </hardware>
+
+    <xacro:macro name="vel_joint" params="name init">
+      <joint name="${name}">
+        <command_interface name="velocity"/>
+        <state_interface name="position">
+          <param name="initial_value">${init}</param>
+        </state_interface>
+        <state_interface name="velocity"/>
+      </joint>
+    </xacro:macro>
+
+    <xacro:vel_joint name="joint1" init="0.0"/>
+    <xacro:vel_joint name="joint2" init="0.0"/>
+    <xacro:vel_joint name="joint3" init="0.0"/>
+    <xacro:vel_joint name="joint4" init="-2.15"/>
+    <xacro:vel_joint name="joint5" init="0.0"/>
+    <xacro:vel_joint name="joint6" init="2.15"/>
+    <xacro:vel_joint name="joint7" init="0.0"/>
+
+    <xacro:macro name="human_joint" params="name init">
+      <joint name="${name}">
+        <command_interface name="position"/>
+        <state_interface name="position">
+          <param name="initial_value">${init}</param>
+        </state_interface>
+        <state_interface name="velocity"/>
+      </joint>
+    </xacro:macro>
+
+    <xacro:human_joint name="human_x" init="0.75"/>
+    <xacro:human_joint name="human_y" init="0.0"/>
+    <xacro:human_joint name="human_z" init="0.45"/>
+  </ros2_control>
+</robot>

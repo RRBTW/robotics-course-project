@@ -1,0 +1,91 @@
+<mujoco model="panda_human_safety">
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.002" gravity="0 0 -9.81"/>
+
+  <default>
+    <joint damping="1.0" armature="0.1"/>
+    <geom condim="3" rgba="0.85 0.87 0.90 1"/>
+  </default>
+
+  <asset>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.18 0.22 0.28" rgb2="0.24 0.29 0.36" width="512" height="512"/>
+    <material name="floor_mat" texture="grid" texrepeat="6 6" reflectance="0.1"/>
+  </asset>
+
+  <worldbody>
+    <light pos="0.5 0.5 2.2" dir="0 0 -1" diffuse="0.9 0.9 0.9"/>
+    <geom name="floor" type="plane" size="2 2 0.05" material="floor_mat"/>
+    <geom name="pedestal" type="cylinder" pos="0 0 0.04" size="0.12 0.04" rgba="0.3 0.35 0.4 1"/>
+
+    <!-- 7-степенный манипулятор -->
+    <body name="link1" pos="0 0 0.333" gravcomp="1">
+      <inertial pos="0 0 -0.1" mass="3.0" diaginertia="0.05 0.05 0.05"/>
+      <joint name="joint1" type="hinge" axis="0 0 1" range="-2.89 2.89"/>
+      <geom type="capsule" fromto="0 0 -0.25 0 0 0" size="0.06" rgba="0.9 0.92 0.95 1"/>
+
+      <body name="link2" pos="0 0 0" quat="0.707107 -0.707107 0 0" gravcomp="1">
+        <inertial pos="0 -0.15 0" mass="3.0" diaginertia="0.05 0.05 0.05"/>
+        <joint name="joint2" type="hinge" axis="0 0 1" range="-1.76 1.76"/>
+        <geom type="capsule" fromto="0 0 0 0 -0.316 0" size="0.055" rgba="0.2 0.45 0.85 1"/>
+
+        <body name="link3" pos="0 -0.316 0" quat="0.707107 0.707107 0 0" gravcomp="1">
+          <inertial pos="0 0 0" mass="2.5" diaginertia="0.04 0.04 0.04"/>
+          <joint name="joint3" type="hinge" axis="0 0 1" range="-2.89 2.89"/>
+          <geom type="sphere" pos="0 0 0" size="0.06" rgba="0.9 0.92 0.95 1"/>
+
+          <body name="link4" pos="0.0825 0 0" quat="0.707107 0.707107 0 0" gravcomp="1">
+            <inertial pos="-0.04 0.19 0" mass="2.5" diaginertia="0.04 0.04 0.04"/>
+            <joint name="joint4" type="hinge" axis="0 0 1" range="-3.07 -0.06"/>
+            <geom type="capsule" fromto="0 0 0 -0.0825 0.384 0" size="0.05" rgba="0.2 0.45 0.85 1"/>
+
+            <body name="link5" pos="-0.0825 0.384 0" quat="0.707107 -0.707107 0 0" gravcomp="1">
+              <inertial pos="0 0 0" mass="1.5" diaginertia="0.02 0.02 0.02"/>
+              <joint name="joint5" type="hinge" axis="0 0 1" range="-2.89 2.89"/>
+              <geom type="sphere" pos="0 0 0" size="0.048" rgba="0.9 0.92 0.95 1"/>
+
+              <body name="link6" pos="0 0 0" quat="0.707107 0.707107 0 0" gravcomp="1">
+                <inertial pos="0.04 0 0" mass="1.2" diaginertia="0.01 0.01 0.01"/>
+                <joint name="joint6" type="hinge" axis="0 0 1" range="-0.01 3.75"/>
+                <geom type="capsule" fromto="0 0 0 0.088 0 0" size="0.04" rgba="0.2 0.45 0.85 1"/>
+
+                <body name="link7" pos="0.088 0 0" quat="0.707107 0.707107 0 0" gravcomp="1">
+                  <inertial pos="0 0 0.05" mass="0.8" diaginertia="0.01 0.01 0.01"/>
+                  <joint name="joint7" type="hinge" axis="0 0 1" range="-2.89 2.89"/>
+                  <geom name="tcp_proxy" type="capsule" fromto="0 0 0 0 0 0.11" size="0.035" rgba="0.95 0.6 0.15 1"/>
+                  <site name="tcp" pos="0 0 0.11" size="0.015" rgba="0.1 0.9 0.2 1"/>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+
+    <!-- Подвижная сфера-манекен (зона головы человека по ISO/TS 15066, r=0.095 м) -->
+    <body name="human_zone" pos="0 0 0" gravcomp="1">
+      <inertial pos="0 0 0" mass="4.4" diaginertia="0.02 0.02 0.02"/>
+      <joint name="human_x" type="slide" axis="1 0 0" range="-1.5 1.5" damping="8"/>
+      <joint name="human_y" type="slide" axis="0 1 0" range="-1.5 1.5" damping="8"/>
+      <joint name="human_z" type="slide" axis="0 0 1" range="0.05 1.5" damping="8"/>
+      <geom name="human_head" type="sphere" size="0.095" rgba="0.9 0.25 0.25 0.85" solref="-15000 -245"/>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <velocity name="joint1_vel" joint="joint1" kv="25" ctrlrange="-2.17 2.17"/>
+    <velocity name="joint2_vel" joint="joint2" kv="25" ctrlrange="-2.17 2.17"/>
+    <velocity name="joint3_vel" joint="joint3" kv="25" ctrlrange="-2.17 2.17"/>
+    <velocity name="joint4_vel" joint="joint4" kv="25" ctrlrange="-2.17 2.17"/>
+    <velocity name="joint5_vel" joint="joint5" kv="15" ctrlrange="-2.61 2.61"/>
+    <velocity name="joint6_vel" joint="joint6" kv="15" ctrlrange="-2.61 2.61"/>
+    <velocity name="joint7_vel" joint="joint7" kv="15" ctrlrange="-2.61 2.61"/>
+
+    <position name="human_x_pos" joint="human_x" kp="250" ctrlrange="-1.5 1.5"/>
+    <position name="human_y_pos" joint="human_y" kp="250" ctrlrange="-1.5 1.5"/>
+    <position name="human_z_pos" joint="human_z" kp="250" ctrlrange="0.05 1.5"/>
+  </actuator>
+
+  <keyframe>
+    <key name="home" qpos="0 0 0 -2.15 0 2.15 0 0.75 0.0 0.45"/>
+  </keyframe>
+</mujoco>

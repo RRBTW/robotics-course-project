@@ -1,0 +1,38 @@
+# Параметры controller_manager и стандартных контроллеров ros2_control.
+controller_manager:
+  ros__parameters:
+    update_rate: 50
+    use_sim_time: true
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+    arm_controller:
+      type: forward_command_controller/ForwardCommandController
+
+    human_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+
+arm_controller:
+  ros__parameters:
+    joints:
+      - joint1
+      - joint2
+      - joint3
+      - joint4
+      - joint5
+      - joint6
+      - joint7
+    interface_name: velocity
+
+human_controller:
+  ros__parameters:
+    joints:
+      - human_x
+      - human_y
+      - human_z
+    command_interfaces:
+      - position
+    state_interfaces:
+      - position
+      - velocity
