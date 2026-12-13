@@ -35,7 +35,7 @@ def generate_launch_description() -> LaunchDescription:
         executable="task_planner",
         name="task_planner",
         namespace="",
-        parameters=[sim_time],
+        parameters=[{"loop": LaunchConfiguration("loop")}, sim_time],
         output="screen",
     )
 
@@ -58,6 +58,7 @@ def generate_launch_description() -> LaunchDescription:
             DeclareLaunchArgument("headless", default_value="false"),
             DeclareLaunchArgument("sim_speed_factor", default_value="1.0"),
             DeclareLaunchArgument("safety_mode", default_value="cbf_force"),
+            DeclareLaunchArgument("loop", default_value="false"),
             simulation,
             safety_driver,
             task_planner,

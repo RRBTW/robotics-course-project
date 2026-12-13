@@ -10,7 +10,9 @@ class TaskPlanner:
         config.validate()
         self._config = config
         self._state_source = state_source
-        self._trajectory = WaypointSequence(config.waypoints, config.switch_tol, config.success_tol)
+        self._trajectory = WaypointSequence(
+            config.waypoints, config.switch_tol, config.success_tol, loop=config.loop
+        )
         self._prev_vel = Vector3(0.0, 0.0, 0.0)
 
     def reset(self) -> None:

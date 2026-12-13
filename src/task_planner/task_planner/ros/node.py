@@ -16,12 +16,13 @@ from task_planner.ros.state_source import RosStateSource
 class TaskPlannerNode(LifecycleNode):
     def __init__(self) -> None:
         super().__init__("task_planner")
-        self.declare_parameter("v_nom", 0.35)
+        self.declare_parameter("v_nom", 0.22)
         self.declare_parameter("a_max", 2.0)
         self.declare_parameter("rate_hz", 20.0)
         self.declare_parameter("k_approach", 4.0)
-        self.declare_parameter("switch_tol", 0.01)
+        self.declare_parameter("switch_tol", 0.02)
         self.declare_parameter("success_tol", 0.02)
+        self.declare_parameter("loop", False)
 
         self._planner: TaskPlanner | None = None
         self._state_source: RosStateSource | None = None
@@ -40,6 +41,7 @@ class TaskPlannerNode(LifecycleNode):
             k_approach=float(self.get_parameter("k_approach").value),
             switch_tol=float(self.get_parameter("switch_tol").value),
             success_tol=float(self.get_parameter("success_tol").value),
+            loop=bool(self.get_parameter("loop").value),
         )
         cfg.validate()
         return cfg

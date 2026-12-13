@@ -26,16 +26,22 @@ class Vector3:
 @dataclass(frozen=True)
 class PlannerConfig:
     waypoints: tuple[Vector3, ...] = (
-        Vector3(0.45, -0.15, 0.35),
-        Vector3(0.45, 0.15, 0.35),
-        Vector3(0.45, 0.15, 0.18),
+        Vector3(0.48, -0.22, 0.22),
+        Vector3(0.44, -0.24, 0.50),
+        Vector3(0.38, 0.00, 0.58),
+        Vector3(0.44, 0.24, 0.50),
+        Vector3(0.48, 0.22, 0.22),
+        Vector3(0.38, 0.14, 0.30),
+        Vector3(0.54, 0.00, 0.36),
+        Vector3(0.38, -0.14, 0.30),
     )
-    v_nom: float = 0.35
+    v_nom: float = 0.22
     a_max: float = 2.0
     rate_hz: float = 20.0
     k_approach: float = 4.0
-    switch_tol: float = 0.01
+    switch_tol: float = 0.02
     success_tol: float = 0.02
+    loop: bool = False
 
     def validate(self) -> None:
         if not self.waypoints:

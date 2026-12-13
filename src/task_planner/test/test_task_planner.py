@@ -65,3 +65,15 @@ def test_waypoint_sequence_advances() -> None:
     seq = WaypointSequence((Vector3(0.0, 0.0, 0.0), Vector3(1.0, 0.0, 0.0)), switch_tol=0.05, success_tol=0.05)
     assert seq.current_target(Vector3(0.01, 0.0, 0.0)) == Vector3(1.0, 0.0, 0.0)
     assert seq.is_finished(Vector3(1.01, 0.0, 0.0))
+
+
+def test_waypoint_sequence_loops() -> None:
+    seq = WaypointSequence(
+        (Vector3(0.0, 0.0, 0.0), Vector3(1.0, 0.0, 0.0)),
+        switch_tol=0.05,
+        success_tol=0.05,
+        loop=True,
+    )
+    assert seq.current_target(Vector3(0.01, 0.0, 0.0)) == Vector3(1.0, 0.0, 0.0)
+    assert seq.current_target(Vector3(1.01, 0.0, 0.0)) == Vector3(0.0, 0.0, 0.0)
+    assert not seq.is_finished(Vector3(1.01, 0.0, 0.0))
